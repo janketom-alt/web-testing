@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Quality Ear Training</title>
+<style>
+  :root {
+    --ink: #273540;
+    --muted: #4a5b68;
+    --line: #c7cdd1;
+    --bg: #ffffff;
+    --soft: #f5f5f5;
+    --blue: #0b5f94;
+    --blue-dark: #084a74;
+    --good: #0b6b3a;
+    --good-bg: #e6f4ea;
+    --bad: #a8320a;
+    --bad-bg: #fcebe5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Lato", "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 0 0 12px; }
+  h1:focus, h2:focus { outline: none; }
+  .sub { margin: 0 0 16px; color: var(--muted); }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0 0 16px; }
+  legend { font-weight: 700; padding: 0 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 12px; }
+  .chk { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .chk input { width: 20px; height: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; align-items: center; }
+  .row label { font-weight: 700; margin-right: 6px; }
+  select { font: inherit; padding: 8px; border: 1px solid #7b8790; border-radius: 4px; background: #fff; color: var(--ink); min-height: 44px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; min-height: 44px; padding: 8px 16px;
+    border: 1px solid #7b8790; background: #fff; color: var(--ink); }
+  button:hover { background: var(--soft); }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--blue-dark); }
+  :focus-visible { outline: 3px solid #1b6fd1; outline-offset: 2px; }
+  .status { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; margin-bottom: 12px; flex-wrap: wrap; }
+  .status span:focus { outline: none; }
+  .player { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 12px; }
+  .toggle { display: flex; align-items: center; gap: 8px; }
+  .toggle input { width: 20px; height: 20px; }
+  .noteLine { background: var(--soft); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .ans { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-height: 64px; padding: 8px 12px; }
+  .ans .abbr { font-size: 1.05rem; font-weight: 700; }
+  .ans .full { font-size: 0.875rem; color: var(--muted); }
+  .ans .mark { font-size: 0.875rem; font-weight: 700; }
+  .ans[aria-disabled="true"] { cursor: default; }
+  .ans[aria-disabled="true"]:hover { background: #fff; }
+  .ans.correct { background: var(--good-bg); border: 2px solid var(--good); }
+  .ans.wrong { background: var(--bad-bg); border: 2px solid var(--bad); }
+  .ans.dim { opacity: 0.6; }
+  .feedback { border-radius: 6px; padding: 12px; margin-bottom: 12px; border: 2px solid; }
+  .feedback.ok { background: var(--good-bg); border-color: var(--good); }
+  .feedback.no { background: var(--bad-bg); border-color: var(--bad); }
+  .feedback p { margin: 0 0 8px; }
+  .feedback p:last-child { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .keys { margin: 0 0 12px; }
+  .keys svg { width: 100%; max-width: 588px; height: auto; display: block; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+  th { background: var(--soft); }
+  textarea { width: 100%; min-height: 150px; font: 14px/1.4 Consolas, Menlo, monospace; padding: 8px; border: 1px solid #7b8790; border-radius: 4px; color: var(--ink); }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+  .err { color: var(--bad); font-weight: 700; margin: 8px 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) { button { transition: background 0.15s; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1 id="title">Chord Quality Ear Training</h1>
+  <p class="sub">Listen to the chord, then choose its quality.</p>
+
+  <!-- SETUP -->
+  <section id="setup" aria-labelledby="setupH">
+    <h2 id="setupH" tabindex="-1">Choose your practice set</h2>
+    <p id="lockedSummary" hidden></p>
+    <div id="settingsControls">
+      <fieldset>
+        <legend>Chord qualities to include</legend>
+        <div class="presets" role="group" aria-label="Presets">
+          <button type="button" data-preset="majmin">Major and minor</button>
+          <button type="button" data-preset="triads">Four triads</button>
+          <button type="button" data-preset="sevenths">Seventh chords</button>
+          <button type="button" data-preset="all">Everything</button>
+        </div>
+        <div id="chordChecks" class="checks"></div>
+      </fieldset>
+      <div class="row">
+        <div><label for="playSel">Playback</label>
+          <select id="playSel">
+            <option value="block">Block (all notes together)</option>
+            <option value="arpeggio">Arpeggiated (low to high)</option>
+            <option value="mixed">Mixed</option>
+          </select></div>
+        <div><label for="invSel">Inversions</label>
+          <select id="invSel">
+            <option value="0">Root position only</option>
+            <option value="1">Include inversions</option>
+          </select></div>
+        <div><label for="countSel">Questions</label>
+          <select id="countSel">
+            <option>5</option><option>10</option><option>15</option><option>20</option><option>30</option>
+          </select></div>
+      </div>
+    </div>
+    <p id="setupMsg" class="err" role="alert" hidden></p>
+    <button id="startBtn" type="button" class="primary">Start</button>
+    <p class="hint">Turn your volume up. On an iPhone, also switch off silent mode. Press R at any time to replay the chord. Suspended chords are always played in root position.</p>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz" hidden aria-labelledby="progress">
+    <div class="status"><span id="progress" tabindex="-1"></span><span id="scoreText"></span></div>
+    <div class="player">
+      <button id="replayBtn" type="button" class="primary"><span aria-hidden="true">&#9654;</span> Play chord</button>
+      <label class="toggle"><input type="checkbox" id="showNotes"> Show the notes on screen (accessibility option)</label>
+    </div>
+    <p id="noteLine" class="noteLine" hidden></p>
+    <div id="answers" class="grid" role="group" aria-label="Choose the chord quality you heard"></div>
+    <div id="feedback" class="feedback" hidden></div>
+    <div id="keys" class="keys" hidden></div>
+    <button id="nextBtn" type="button" class="primary" hidden>Next question</button>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" hidden aria-labelledby="resultsH">
+    <h2 id="resultsH" tabindex="-1">Results</h2>
+    <p id="scoreLine" style="font-size:1.2rem;font-weight:700;margin:0 0 8px"></p>
+    <div id="breakdown"></div>
+    <p id="reviewLine"></p>
+    <label for="summaryBox" style="font-weight:700">Results summary (copy and paste into your Canvas submission if your instructor asks)</label>
+    <textarea id="summaryBox" readonly></textarea>
+    <div class="actions">
+      <button id="copyBtn" type="button">Copy summary</button>
+      <button id="againBtn" type="button" class="primary">Practice again</button>
+      <button id="changeBtn" type="button">Change settings</button>
+    </div>
+    <p id="copyMsg" class="hint" role="status"></p>
+  </section>
+
+  <div id="live" class="sr" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     INSTRUCTOR SETTINGS
+     Edit these defaults, or override them per embed with URL parameters:
+       ?chords=maj,min,dim,aug&play=mixed&inv=1&count=15&lock=1
+     Chord ids: maj, min, dim, aug, sus2, sus4, dom7, maj7, min7, hdim7, dim7
+     lockSettings: true hides the setup controls so every student
+     practices exactly the set you chose.
+  ------------------------------------------------------------------ */
+  var CONFIG = {
+    title: 'Chord Quality Ear Training',
+    lockSettings: false,
+    chords: ['maj', 'min', 'dim', 'aug'],
+    playback: 'block',            // block | arpeggio | mixed
+    inversions: false,
+    questionCount: 10,
+    showNotesByDefault: false
+  };
+
+  /* ---------- Chord data: [semitones above root, letter steps above root] ---------- */
+  var CHORDS = [
+    { id: 'maj',   abbr: 'M',    full: 'Major triad',         tones: [[0,0],[4,2],[7,4]] },
+    { id: 'min',   abbr: 'm',    full: 'Minor triad',         tones: [[0,0],[3,2],[7,4]] },
+    { id: 'dim',   abbr: 'dim',  full: 'Diminished triad',    tones: [[0,0],[3,2],[6,4]] },
+    { id: 'aug',   abbr: 'aug',  full: 'Augmented triad',     tones: [[0,0],[4,2],[8,4]] },
+    { id: 'sus2',  abbr: 'sus2', full: 'Suspended 2nd',       tones: [[0,0],[2,1],[7,4]], rootOnly: true },
+    { id: 'sus4',  abbr: 'sus4', full: 'Suspended 4th',       tones: [[0,0],[5,3],[7,4]], rootOnly: true },
+    { id: 'dom7',  abbr: '7',    full: 'Dominant 7th',        tones: [[0,0],[4,2],[7,4],[10,6]] },
+    { id: 'maj7',  abbr: 'M7',   full: 'Major 7th',           tones: [[0,0],[4,2],[7,4],[11,6]] },
+    { id: 'min7',  abbr: 'm7',   full: 'Minor 7th',           tones: [[0,0],[3,2],[7,4],[10,6]] },
+    { id: 'hdim7', abbr: '\u00F87', full: 'Half-diminished 7th', tones: [[0,0],[3,2],[6,4],[10,6]] },
+    { id: 'dim7',  abbr: '\u00B07', full: 'Diminished 7th',    tones: [[0,0],[3,2],[6,4],[9,6]] }
+  ];
+  var BY_ID = {};
+  CHORDS.forEach(function (c) { BY_ID[c.id] = c; });
+
+  var PRESETS = {
+    majmin: ['maj', 'min'],
+    triads: ['maj', 'min', 'dim', 'aug'],
+    sevenths: ['dom7', 'maj7', 'min7', 'hdim7', 'dim7'],
+    all: CHORDS.map(function (c) { return c.id; })
+  };
+  var PLAYBACKS = ['block', 'arpeggio', 'mixed'];
+  var PLAY_LABEL = { block: 'Block', arpeggio: 'Arpeggiated', mixed: 'Mixed' };
+  var INV_NAME = ['root position', 'first inversion', 'second inversion', 'third inversion'];
+
+  /* ---------- Settings (config + URL overrides) ---------- */
+  var settings = {
+    chords: CONFIG.chords.filter(function (id) { return BY_ID[id]; }),
+    playback: CONFIG.playback,
+    inversions: !!CONFIG.inversions,
+    count: CONFIG.questionCount,
+    lock: CONFIG.lockSettings
+  };
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('chords')) {
+      var ids = params.get('chords').split(',').map(function (s) { return s.trim(); })
+        .filter(function (id) { return BY_ID[id]; });
+      if (ids.length) settings.chords = ids;
+    }
+    if (PLAYBACKS.indexOf(params.get('play')) > -1) settings.playback = params.get('play');
+    if (params.get('inv') === '1') settings.inversions = true;
+    if (params.get('inv') === '0') settings.inversions = false;
+    var c = parseInt(params.get('count'), 10);
+    if (c >= 1 && c <= 50) settings.count = c;
+    if (params.get('lock') === '1') settings.lock = true;
+  } catch (e) { /* ignore */ }
+  if (!settings.chords.length) settings.chords = PRESETS.triads.slice();
+
+  /* ---------- Helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function announce(msg) {
+    var l = $('live'); l.textContent = '';
+    setTimeout(function () { l.textContent = msg; }, 30);
+  }
+
+  /* ---------- Note spelling ---------- */
+  var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  var LSEMI = [0, 2, 4, 5, 7, 9, 11];
+  var ACC = { '-2': '\uD834\uDD2B', '-1': '\u266D', '0': '', '1': '\u266F' };
+  function midiOf(L, acc, oct) { return 12 * (oct + 1) + LSEMI[L] + acc; }
+  function nm(n) { return LETTERS[n.L] + ACC[String(n.acc)] + n.oct; }
+
+  /* Build a voiced chord on a root. Returns null if spelling or range is unfriendly. */
+  function buildChord(root, chord, inv, playMode) {
+    var tones = [];
+    for (var i = 0; i < chord.tones.length; i++) {
+      var semis = chord.tones[i][0], steps = chord.tones[i][1];
+      var idx = root.L + steps;
+      var tL = idx % 7;
+      var tOct = root.oct + Math.floor(idx / 7);
+      var midi = root.midi + semis;
+      var acc = midi - midiOf(tL, 0, tOct);
+      var allowDbl = (chord.id === 'dim7' && semis === 9);
+      if (acc > 1 || acc < -1) {
+        if (!(allowDbl && acc === -2)) return null;
+      }
+      tones.push({ L: tL, acc: acc, oct: tOct, midi: midi });
+    }
+    if (chord.rootOnly) inv = 0;
+    inv = Math.min(inv, tones.length - 1);
+    for (var k = 0; k < inv; k++) { tones[k].midi += 12; tones[k].oct += 1; }
+    tones.sort(function (a, b) { return a.midi - b.midi; });
+    if (tones[0].midi < 45 || tones[tones.length - 1].midi > 86) return null;
+    return { chord: chord, inv: inv, play: playMode, root: root, tones: tones };
+  }
+
+  function noteList(q) { return q.tones.map(nm).join(' '); }
+  function describe(q) { return noteList(q) + ' (' + INV_NAME[q.inv] + ')'; }
+
+  /* ---------- Audio (Web Audio, no files needed) ---------- */
+  var ctx = null, bus = null;
+  var PARTIALS = [[1, 1], [2, 0.45], [3, 0.25], [4, 0.12], [5, 0.06]];
+  var PARTIAL_SUM = 1.88;
+
+  function ensureAudio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return true;
+  }
+  function stopSound() {
+    if (!bus) return;
+    var b = bus; bus = null;
+    try { b.gain.cancelScheduledValues(ctx.currentTime); b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch (e) {}
+    setTimeout(function () { try { b.disconnect(); } catch (e) {} }, 250);
+  }
+  function tone(midi, start, dur) {
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(0.5, start + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    env.connect(bus);
+    PARTIALS.forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f * p[0];
+      var pg = ctx.createGain();
+      pg.gain.value = p[1] / PARTIAL_SUM;
+      o.connect(pg); pg.connect(env);
+      o.start(start); o.stop(start + dur + 0.05);
+    });
+  }
+  function play(q) {
+    if (!ensureAudio()) { announce('This browser cannot play audio.'); return; }
+    stopSound();
+    bus = ctx.createGain();
+    bus.gain.value = 0.7 / q.tones.length;
+    bus.connect(ctx.destination);
+    var t = ctx.currentTime + 0.05;
+    q.tones.forEach(function (n, i) {
+      if (q.play === 'arpeggio') tone(n.midi, t + i * 0.4, 2.2);
+      else tone(n.midi, t, 2.2);
+    });
+  }
+
+  /* ---------- Keyboard picture ---------- */
+  function drawKeys(midis) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var lo = Math.floor(Math.min.apply(null, midis) / 12) * 12;
+    var hi = Math.floor(Math.max.apply(null, midis) / 12) * 12 + 11;
+    var isBlack = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+    var W = 28, whites = 0, blacks = [];
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Piano keyboard with the chord tones highlighted');
+    var g = document.createElementNS(ns, 'g');
+    for (var m = lo; m <= hi; m++) {
+      var on = midis.indexOf(m) > -1;
+      if (!isBlack[m % 12]) {
+        var r = document.createElementNS(ns, 'rect');
+        r.setAttribute('x', whites * W); r.setAttribute('y', 0);
+        r.setAttribute('width', W); r.setAttribute('height', 90);
+        r.setAttribute('fill', on ? '#0b5f94' : '#ffffff');
+        r.setAttribute('stroke', '#273540'); r.setAttribute('stroke-width', '1');
+        g.appendChild(r);
+        whites++;
+      } else {
+        blacks.push({ x: whites * W - 9, on: on });
+      }
+    }
+    blacks.forEach(function (b) {
+      var r = document.createElementNS(ns, 'rect');
+      r.setAttribute('x', b.x); r.setAttribute('y', 0);
+      r.setAttribute('width', 18); r.setAttribute('height', 56);
+      r.setAttribute('fill', b.on ? '#0b5f94' : '#273540');
+      r.setAttribute('stroke', b.on ? '#ffffff' : '#273540'); r.setAttribute('stroke-width', '2');
+      g.appendChild(r);
+    });
+    svg.appendChild(g);
+    svg.setAttribute('viewBox', '0 0 ' + (whites * W) + ' 92');
+    return svg;
+  }
+
+  /* ---------- State ---------- */
+  var state = { pool: [], q: null, n: 0, answered: false, results: [] };
+
+  function makeQuestion() {
+    var pool = state.pool, chord;
+    do { chord = pool[rand(pool.length)]; }
+    while (pool.length > 1 && state.q && chord.id === state.q.chord.id);
+    var playMode = settings.playback === 'mixed' ? (rand(2) ? 'block' : 'arpeggio') : settings.playback;
+    var inv = settings.inversions ? rand(chord.tones.length) : 0;
+    for (var i = 0; i < 300; i++) {
+      var L = rand(7), acc = [-1, 0, 0, 0, 1][rand(5)], oct = 3 + rand(2);
+      if ((acc === 1 && (L === 2 || L === 6)) || (acc === -1 && (L === 0 || L === 3))) continue;
+      var q = buildChord({ L: L, acc: acc, oct: oct, midi: midiOf(L, acc, oct) }, chord, inv, playMode);
+      if (q) return q;
+    }
+    return buildChord({ L: 0, acc: 0, oct: 4, midi: 60 }, chord, inv, playMode);
+  }
+
+  /* ---------- Screens ---------- */
+  function show(name) {
+    ['setup', 'quiz', 'results'].forEach(function (s) { $(s).hidden = (s !== name); });
+  }
+
+  /* ---------- Setup ---------- */
+  function buildChecks() {
+    var box = $('chordChecks');
+    box.textContent = '';
+    CHORDS.forEach(function (c) {
+      var label = document.createElement('label');
+      label.className = 'chk';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = c.id;
+      cb.checked = settings.chords.indexOf(c.id) > -1;
+      var sp = document.createElement('span');
+      sp.textContent = c.full + ' (' + c.abbr + ')';
+      label.appendChild(cb); label.appendChild(sp);
+      box.appendChild(label);
+    });
+  }
+  function setChecks(ids) {
+    var cbs = $('chordChecks').querySelectorAll('input');
+    for (var i = 0; i < cbs.length; i++) cbs[i].checked = ids.indexOf(cbs[i].value) > -1;
+  }
+  function readChecks() {
+    var out = [], cbs = $('chordChecks').querySelectorAll('input');
+    for (var i = 0; i < cbs.length; i++) if (cbs[i].checked) out.push(cbs[i].value);
+    return out;
+  }
+
+  function initSetup() {
+    $('title').textContent = CONFIG.title;
+    document.title = CONFIG.title;
+    buildChecks();
+    $('playSel').value = settings.playback;
+    $('invSel').value = settings.inversions ? '1' : '0';
+    $('countSel').value = String(settings.count);
+    if (!$('countSel').value) {
+      var opt = document.createElement('option');
+      opt.textContent = String(settings.count);
+      $('countSel').appendChild(opt);
+      $('countSel').value = String(settings.count);
+    }
+    $('showNotes').checked = !!CONFIG.showNotesByDefault;
+    if (settings.lock) {
+      $('settingsControls').hidden = true;
+      $('changeBtn').hidden = true;
+      var names = settings.chords.map(function (id) { return BY_ID[id].full; }).join(', ');
+      $('lockedSummary').hidden = false;
+      $('lockedSummary').textContent = settings.count + ' questions. Playback: ' + PLAY_LABEL[settings.playback].toLowerCase() +
+        '. ' + (settings.inversions ? 'Inversions included.' : 'Root position only.') + ' Chords: ' + names + '.';
+    }
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () { setChecks(PRESETS[b.getAttribute('data-preset')]); });
+  });
+
+  /* ---------- Quiz ---------- */
+  function buildAnswerButtons() {
+    var box = $('answers');
+    box.textContent = '';
+    state.pool.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ans';
+      b.setAttribute('data-id', c.id);
+      b.setAttribute('aria-label', c.full);
+      var a = document.createElement('span'); a.className = 'abbr'; a.textContent = c.full;
+      var f = document.createElement('span'); f.className = 'full'; f.textContent = 'Symbol: ' + c.abbr;
+      a.setAttribute('aria-hidden', 'true'); f.setAttribute('aria-hidden', 'true');
+      b.appendChild(a); b.appendChild(f);
+      b.addEventListener('click', function () { answer(c.id); });
+      box.appendChild(b);
+    });
+  }
+
+  function startQuiz() {
+    if (!settings.lock) {
+      var ids = readChecks();
+      if (!ids.length) {
+        $('setupMsg').textContent = 'Choose at least one chord quality to practice.';
+        $('setupMsg').hidden = false;
+        return;
+      }
+      settings.chords = ids;
+      settings.playback = $('playSel').value;
+      settings.inversions = $('invSel').value === '1';
+      settings.count = parseInt($('countSel').value, 10);
+    }
+    $('setupMsg').hidden = true;
+    ensureAudio();
+    state.pool = CHORDS.filter(function (c) { return settings.chords.indexOf(c.id) > -1; });
+    state.n = 0; state.results = []; state.q = null;
+    buildAnswerButtons();
+    show('quiz');
+    nextQuestion();
+  }
+
+  function score() {
+    return state.results.filter(function (r) { return r.ok; }).length;
+  }
+  function updateNoteLine() {
+    var line = $('noteLine');
+    if ($('showNotes').checked && state.q) {
+      line.hidden = false;
+      line.textContent = 'Notes: ' + noteList(state.q);
+    } else {
+      line.hidden = true;
+    }
+  }
+
+  function nextQuestion() {
+    if (state.n >= settings.count) { showResults(); return; }
+    state.n++;
+    state.q = makeQuestion();
+    state.answered = false;
+    var btns = $('answers').querySelectorAll('.ans');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = 'ans';
+      btns[i].removeAttribute('aria-disabled');
+      var mark = btns[i].querySelector('.mark'); if (mark) mark.remove();
+    }
+    $('feedback').hidden = true;
+    $('feedback').textContent = '';
+    $('keys').hidden = true;
+    $('keys').textContent = '';
+    $('nextBtn').hidden = true;
+    $('progress').textContent = 'Question ' + state.n + ' of ' + settings.count;
+    $('scoreText').textContent = 'Score: ' + score() + ' of ' + state.results.length;
+    updateNoteLine();
+    play(state.q);
+    announce('Question ' + state.n + ' of ' + settings.count + '. The chord is playing.');
+    $('replayBtn').focus();
+  }
+
+  function answer(id) {
+    if (state.answered) return;
+    state.answered = true;
+    var q = state.q, ok = (id === q.chord.id);
+    state.results.push({ n: state.n, chord: q.chord, chosen: BY_ID[id], ok: ok, desc: describe(q) });
+
+    var btns = $('answers').querySelectorAll('.ans');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i], bid = b.getAttribute('data-id');
+      b.setAttribute('aria-disabled', 'true');
+      var mark = document.createElement('span');
+      mark.className = 'mark'; mark.setAttribute('aria-hidden', 'true');
+      if (bid === q.chord.id) { b.classList.add('correct'); mark.textContent = '\u2713 Correct answer'; b.appendChild(mark); }
+      else if (bid === id) { b.classList.add('wrong'); mark.textContent = '\u2717 Your answer'; b.appendChild(mark); }
+      else { b.classList.add('dim'); }
+    }
+
+    var fb = $('feedback');
+    fb.textContent = '';
+    fb.className = 'feedback ' + (ok ? 'ok' : 'no');
+    var p = document.createElement('p');
+    p.style.fontWeight = '700';
+    p.textContent = ok
+      ? '\u2713 Correct. That was a ' + q.chord.full.toLowerCase() + '.'
+      : '\u2717 Not quite. You chose ' + BY_ID[id].full.toLowerCase() + '. That was a ' + q.chord.full.toLowerCase() + '.';
+    fb.appendChild(p);
+    var p2 = document.createElement('p');
+    p2.textContent = 'The notes: ' + describe(q) + '.';
+    fb.appendChild(p2);
+    var actions = document.createElement('div');
+    actions.className = 'actions';
+    var again = document.createElement('button');
+    again.type = 'button'; again.textContent = 'Hear it again';
+    again.addEventListener('click', function () { play(q); });
+    actions.appendChild(again);
+    if (!ok) {
+      var alt = buildChord(q.root, BY_ID[id], q.inv, q.play);
+      if (alt) {
+        var hear = document.createElement('button');
+        hear.type = 'button';
+        hear.textContent = 'Hear what you chose (' + BY_ID[id].abbr + ')';
+        hear.addEventListener('click', function () { play(alt); });
+        actions.appendChild(hear);
+      }
+    }
+    fb.appendChild(actions);
+    fb.hidden = false;
+
+    var keys = $('keys');
+    keys.textContent = '';
+    keys.appendChild(drawKeys(q.tones.map(function (n) { return n.midi; })));
+    keys.hidden = false;
+
+    $('scoreText').textContent = 'Score: ' + score() + ' of ' + state.results.length;
+    $('nextBtn').textContent = state.n >= settings.count ? 'See results' : 'Next question';
+    $('nextBtn').hidden = false;
+    $('nextBtn').focus();
+    announce((ok ? 'Correct. ' : 'Not quite. ') + 'That was a ' + q.chord.full + '. ' + describe(q) + '.');
+  }
+
+  /* ---------- Results ---------- */
+  function showResults() {
+    var total = state.results.length, good = score();
+    var pct = total ? Math.round(100 * good / total) : 0;
+    $('scoreLine').textContent = good + ' of ' + total + ' correct (' + pct + '%)';
+
+    var tally = {};
+    state.results.forEach(function (r) {
+      var t = tally[r.chord.id] || (tally[r.chord.id] = { asked: 0, right: 0 });
+      t.asked++; if (r.ok) t.right++;
+    });
+    var order = CHORDS.map(function (c) { return c.id; }).filter(function (id) { return tally[id]; });
+
+    var bd = $('breakdown');
+    bd.textContent = '';
+    var table = document.createElement('table');
+    var cap = document.createElement('caption'); cap.textContent = 'Results by chord quality';
+    table.appendChild(cap);
+    var head = document.createElement('tr');
+    ['Chord quality', 'Asked', 'Correct'].forEach(function (h) {
+      var th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th);
+    });
+    var thead = document.createElement('thead'); thead.appendChild(head); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    order.forEach(function (id) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th'); th.scope = 'row'; th.textContent = BY_ID[id].full + ' (' + BY_ID[id].abbr + ')';
+      var a = document.createElement('td'); a.textContent = tally[id].asked;
+      var r = document.createElement('td'); r.textContent = tally[id].right + (tally[id].right < tally[id].asked ? ' \u2717' : ' \u2713');
+      tr.appendChild(th); tr.appendChild(a); tr.appendChild(r); tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    bd.appendChild(table);
+
+    var missed = order.filter(function (id) { return tally[id].right < tally[id].asked; });
+    $('reviewLine').textContent = missed.length
+      ? 'Review these next: ' + missed.map(function (id) { return BY_ID[id].full; }).join(', ') + '.'
+      : 'You identified every chord quality correctly.';
+
+    var lines = [];
+    lines.push(CONFIG.title + ' results');
+    lines.push('Date: ' + new Date().toLocaleString());
+    lines.push('Score: ' + good + '/' + total + ' (' + pct + '%)');
+    lines.push('Playback: ' + PLAY_LABEL[settings.playback] + '; ' + (settings.inversions ? 'inversions included' : 'root position only'));
+    lines.push('Chords: ' + state.pool.map(function (c) { return c.full; }).join(', '));
+    lines.push('');
+    lines.push('By chord quality:');
+    order.forEach(function (id) { lines.push('  ' + BY_ID[id].full + ': ' + tally[id].right + '/' + tally[id].asked); });
+    var wrong = state.results.filter(function (r) { return !r.ok; });
+    if (wrong.length) {
+      lines.push('');
+      lines.push('Missed:');
+      wrong.forEach(function (r) {
+        lines.push('  Q' + r.n + ': ' + r.desc + ' was ' + r.chord.full + ', answered ' + r.chosen.full);
+      });
+    }
+    $('summaryBox').value = lines.join('\n');
+    $('copyMsg').textContent = '';
+
+    show('results');
+    $('resultsH').focus();
+    announce('Quiz finished. You scored ' + good + ' of ' + total + '.');
+  }
+
+  /* ---------- Wire up ---------- */
+  $('startBtn').addEventListener('click', startQuiz);
+  $('replayBtn').addEventListener('click', function () { if (state.q) play(state.q); });
+  $('nextBtn').addEventListener('click', nextQuestion);
+  $('showNotes').addEventListener('change', updateNoteLine);
+  $('againBtn').addEventListener('click', startQuiz);
+  $('changeBtn').addEventListener('click', function () {
+    stopSound(); show('setup'); $('setupH').focus();
+  });
+  $('copyBtn').addEventListener('click', function () {
+    var box = $('summaryBox');
+    box.focus(); box.select();
+    var done = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(box.value).then(function () {
+          $('copyMsg').textContent = 'Copied.';
+        }, function () {
+          try { done = document.execCommand('copy'); } catch (e) {}
+          $('copyMsg').textContent = done ? 'Copied.' : 'Select the text above and copy it with Ctrl+C or Cmd+C.';
+        });
+        return;
+      }
+      done = document.execCommand('copy');
+    } catch (e) {}
+    $('copyMsg').textContent = done ? 'Copied.' : 'Select the text above and copy it with Ctrl+C or Cmd+C.';
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && !$('quiz').hidden) {
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (state.q) { e.preventDefault(); play(state.q); }
+    }
+  });
+
+  initSetup();
+  show('setup');
+})();
+</script>
+</body>
+</html>
