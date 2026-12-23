@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interval Ear Training</title>
+<style>
+  :root {
+    --ink: #273540;
+    --muted: #4a5b68;
+    --line: #c7cdd1;
+    --bg: #ffffff;
+    --soft: #f5f5f5;
+    --blue: #0b5f94;
+    --blue-dark: #084a74;
+    --good: #0b6b3a;
+    --good-bg: #e6f4ea;
+    --bad: #a8320a;
+    --bad-bg: #fcebe5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Lato", "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 0 0 12px; }
+  h1:focus, h2:focus { outline: none; }
+  .sub { margin: 0 0 16px; color: var(--muted); }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0 0 16px; }
+  legend { font-weight: 700; padding: 0 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; }
+  .chk { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .chk input { width: 20px; height: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; align-items: center; }
+  .row label { font-weight: 700; margin-right: 6px; }
+  select { font: inherit; padding: 8px; border: 1px solid #7b8790; border-radius: 4px; background: #fff; color: var(--ink); min-height: 44px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; min-height: 44px; padding: 8px 16px;
+    border: 1px solid #7b8790; background: #fff; color: var(--ink); }
+  button:hover { background: var(--soft); }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--blue-dark); }
+  :focus-visible { outline: 3px solid #1b6fd1; outline-offset: 2px; }
+  .status { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; margin-bottom: 12px; flex-wrap: wrap; }
+  .player { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 12px; }
+  .toggle { display: flex; align-items: center; gap: 8px; }
+  .toggle input { width: 20px; height: 20px; }
+  .noteLine { background: var(--soft); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .ans { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-height: 64px; padding: 8px 12px; }
+  .ans .abbr { font-size: 1.15rem; font-weight: 700; }
+  .ans .full { font-size: 0.875rem; color: var(--muted); }
+  .ans[aria-disabled="true"] { cursor: default; }
+  .ans[aria-disabled="true"]:hover { background: #fff; }
+  .ans.correct { background: var(--good-bg); border: 2px solid var(--good); }
+  .ans.wrong { background: var(--bad-bg); border: 2px solid var(--bad); }
+  .ans.dim { opacity: 0.6; }
+  .feedback { border-radius: 6px; padding: 12px; margin-bottom: 12px; border: 2px solid; }
+  .feedback.ok { background: var(--good-bg); border-color: var(--good); }
+  .feedback.no { background: var(--bad-bg); border-color: var(--bad); }
+  .feedback p { margin: 0 0 8px; }
+  .feedback p:last-child { margin-bottom: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+  th { background: var(--soft); }
+  textarea { width: 100%; min-height: 150px; font: 14px/1.4 Consolas, Menlo, monospace; padding: 8px; border: 1px solid #7b8790; border-radius: 4px; color: var(--ink); }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+  .err { color: var(--bad); font-weight: 700; margin: 8px 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) { button { transition: background 0.15s; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1 id="title">Interval Ear Training</h1>
+  <p class="sub">Listen to the interval, then choose its name.</p>
+
+  <!-- SETUP -->
+  <section id="setup" aria-labelledby="setupH">
+    <h2 id="setupH" tabindex="-1">Choose your practice set</h2>
+    <p id="lockedSummary" hidden></p>
+    <div id="settingsControls">
+      <fieldset>
+        <legend>Intervals to include</legend>
+        <div class="presets" role="group" aria-label="Presets">
+          <button type="button" data-preset="starter">Starter</button>
+          <button type="button" data-preset="intermediate">Intermediate</button>
+          <button type="button" data-preset="all">All intervals</button>
+        </div>
+        <div id="intervalChecks" class="checks"></div>
+      </fieldset>
+      <div class="row">
+        <div><label for="dirSel">Direction</label>
+          <select id="dirSel">
+            <option value="ascending">Ascending (melodic)</option>
+            <option value="descending">Descending (melodic)</option>
+            <option value="harmonic">Harmonic (together)</option>
+            <option value="mixed">Mixed</option>
+          </select></div>
+        <div><label for="countSel">Questions</label>
+          <select id="countSel">
+            <option>5</option><option>10</option><option>15</option><option>20</option><option>30</option>
+          </select></div>
+      </div>
+    </div>
+    <p id="setupMsg" class="err" role="alert" hidden></p>
+    <button id="startBtn" type="button" class="primary">Start</button>
+    <p class="hint">Turn your volume up. On an iPhone, also switch off silent mode. Press R at any time to replay the interval.</p>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quiz" hidden aria-labelledby="progress">
+    <div class="status"><span id="progress" tabindex="-1"></span><span id="scoreText"></span></div>
+    <div class="player">
+      <button id="replayBtn" type="button" class="primary"><span aria-hidden="true">&#9654;</span> Play interval</button>
+      <label class="toggle"><input type="checkbox" id="showNotes"> Show the notes on screen (accessibility option)</label>
+    </div>
+    <p id="noteLine" class="noteLine" hidden></p>
+    <div id="answers" class="grid" role="group" aria-label="Choose the interval you heard"></div>
+    <div id="feedback" class="feedback" hidden></div>
+    <button id="nextBtn" type="button" class="primary" hidden>Next question</button>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" hidden aria-labelledby="resultsH">
+    <h2 id="resultsH" tabindex="-1">Results</h2>
+    <p id="scoreLine" style="font-size:1.2rem;font-weight:700;margin:0 0 8px"></p>
+    <div id="breakdown"></div>
+    <p id="reviewLine"></p>
+    <label for="summaryBox" style="font-weight:700">Results summary (copy and paste into your Canvas submission if your instructor asks)</label>
+    <textarea id="summaryBox" readonly></textarea>
+    <div class="actions">
+      <button id="copyBtn" type="button">Copy summary</button>
+      <button id="againBtn" type="button" class="primary">Practice again</button>
+      <button id="changeBtn" type="button">Change settings</button>
+    </div>
+    <p id="copyMsg" class="hint" role="status"></p>
+  </section>
+
+  <div id="live" class="sr" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     INSTRUCTOR SETTINGS
+     Edit these defaults, or override them per embed with URL parameters:
+       ?intervals=m3,M3,P5,P8&dir=mixed&count=15&lock=1
+     lockSettings: true hides the setup controls so students practice
+     exactly the set you chose.
+  ------------------------------------------------------------------ */
+  var CONFIG = {
+    title: 'Interval Ear Training',
+    lockSettings: false,
+    intervals: ['m3', 'M3', 'P4', 'P5', 'P8'],
+    direction: 'ascending',      // ascending | descending | harmonic | mixed
+    questionCount: 10,
+    showNotesByDefault: false
+  };
+
+  /* ---------- Interval data ---------- */
+  var INTERVALS = [
+    { id: 'P1', full: 'Perfect unison',  semis: 0,  steps: 0 },
+    { id: 'm2', full: 'Minor 2nd',       semis: 1,  steps: 1 },
+    { id: 'M2', full: 'Major 2nd',       semis: 2,  steps: 1 },
+    { id: 'm3', full: 'Minor 3rd',       semis: 3,  steps: 2 },
+    { id: 'M3', full: 'Major 3rd',       semis: 4,  steps: 2 },
+    { id: 'P4', full: 'Perfect 4th',     semis: 5,  steps: 3 },
+    { id: 'TT', full: 'Tritone',         semis: 6,  steps: 3 },
+    { id: 'P5', full: 'Perfect 5th',     semis: 7,  steps: 4 },
+    { id: 'm6', full: 'Minor 6th',       semis: 8,  steps: 5 },
+    { id: 'M6', full: 'Major 6th',       semis: 9,  steps: 5 },
+    { id: 'm7', full: 'Minor 7th',       semis: 10, steps: 6 },
+    { id: 'M7', full: 'Major 7th',       semis: 11, steps: 6 },
+    { id: 'P8', full: 'Perfect octave',  semis: 12, steps: 7 }
+  ];
+  var BY_ID = {};
+  INTERVALS.forEach(function (iv) { BY_ID[iv.id] = iv; });
+
+  var PRESETS = {
+    starter: ['m3', 'M3', 'P4', 'P5', 'P8'],
+    intermediate: ['m2', 'M2', 'm3', 'M3', 'P4', 'P5', 'M6', 'm7', 'P8'],
+    all: ['m2', 'M2', 'm3', 'M3', 'P4', 'TT', 'P5', 'm6', 'M6', 'm7', 'M7', 'P8']
+  };
+  var DIRECTIONS = ['ascending', 'descending', 'harmonic', 'mixed'];
+  var DIR_LABEL = { ascending: 'Ascending', descending: 'Descending', harmonic: 'Harmonic', mixed: 'Mixed' };
+
+  /* ---------- Settings (config + URL overrides) ---------- */
+  var settings = {
+    intervals: CONFIG.intervals.filter(function (id) { return BY_ID[id]; }),
+    direction: CONFIG.direction,
+    count: CONFIG.questionCount,
+    lock: CONFIG.lockSettings
+  };
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('intervals')) {
+      var ids = params.get('intervals').split(',').map(function (s) { return s.trim(); })
+        .filter(function (id) { return BY_ID[id]; });
+      if (ids.length) settings.intervals = ids;
+    }
+    if (DIRECTIONS.indexOf(params.get('dir')) > -1) settings.direction = params.get('dir');
+    var c = parseInt(params.get('count'), 10);
+    if (c >= 1 && c <= 50) settings.count = c;
+    if (params.get('lock') === '1') settings.lock = true;
+  } catch (e) { /* ignore */ }
+  if (!settings.intervals.length) settings.intervals = PRESETS.starter.slice();
+
+  /* ---------- Helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function announce(msg) {
+    var l = $('live'); l.textContent = '';
+    setTimeout(function () { l.textContent = msg; }, 30);
+  }
+
+  /* ---------- Note spelling ---------- */
+  var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  var LSEMI = [0, 2, 4, 5, 7, 9, 11];
+  function midiOf(L, acc, oct) { return 12 * (oct + 1) + LSEMI[L] + acc; }
+  function nm(n) { return LETTERS[n.L] + (n.acc === 1 ? '\u266F' : n.acc === -1 ? '\u266D' : '') + n.oct; }
+
+  function spellTarget(root, iv, sign) {
+    var idx = root.L + sign * iv.steps;
+    var tL = ((idx % 7) + 7) % 7;
+    var tOct = root.oct + Math.floor(idx / 7);
+    var midi = root.midi + sign * iv.semis;
+    return { L: tL, acc: midi - midiOf(tL, 0, tOct), oct: tOct, midi: midi };
+  }
+
+  function buildQuestion(root, iv, mode) {
+    var sign = mode === 'descending' ? -1 : 1;
+    var target = spellTarget(root, iv, sign);
+    if (Math.abs(target.acc) > 1) return null;
+    var lo = Math.min(root.midi, target.midi), hi = Math.max(root.midi, target.midi);
+    if (lo < 45 || hi > 84) return null;
+    return { iv: iv, mode: mode, first: root, second: target };
+  }
+
+  function describe(q) {
+    if (q.mode === 'ascending') return nm(q.first) + ' up to ' + nm(q.second);
+    if (q.mode === 'descending') return nm(q.first) + ' down to ' + nm(q.second);
+    return nm(q.first) + ' and ' + nm(q.second) + ' together';
+  }
+
+  /* ---------- Audio (Web Audio, no files needed) ---------- */
+  var ctx = null, bus = null;
+  var PARTIALS = [[1, 1], [2, 0.45], [3, 0.25], [4, 0.12], [5, 0.06]];
+  var PARTIAL_SUM = 1.88;
+
+  function ensureAudio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return true;
+  }
+  function stopSound() {
+    if (!bus) return;
+    var b = bus; bus = null;
+    try { b.gain.cancelScheduledValues(ctx.currentTime); b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch (e) {}
+    setTimeout(function () { try { b.disconnect(); } catch (e) {} }, 250);
+  }
+  function tone(midi, start, dur) {
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    var env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(0.5, start + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    env.connect(bus);
+    PARTIALS.forEach(function (p) {
+      var o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f * p[0];
+      var pg = ctx.createGain();
+      pg.gain.value = p[1] / PARTIAL_SUM;
+      o.connect(pg); pg.connect(env);
+      o.start(start); o.stop(start + dur + 0.05);
+    });
+  }
+  function play(q) {
+    if (!ensureAudio()) { announce('This browser cannot play audio.'); return; }
+    stopSound();
+    bus = ctx.createGain();
+    bus.gain.value = 0.35;
+    bus.connect(ctx.destination);
+    var t = ctx.currentTime + 0.05;
+    if (q.mode === 'harmonic') {
+      tone(q.first.midi, t, 1.8);
+      tone(q.second.midi, t, 1.8);
+    } else {
+      tone(q.first.midi, t, 1.1);
+      tone(q.second.midi, t + 0.9, 1.4);
+    }
+  }
+
+  /* ---------- State ---------- */
+  var state = { pool: [], q: null, n: 0, answered: false, results: [] };
+
+  function makeQuestion() {
+    var pool = state.pool, iv;
+    do { iv = pool[rand(pool.length)]; }
+    while (pool.length > 1 && state.q && iv.id === state.q.iv.id);
+    var dirs = settings.direction === 'mixed' ? ['ascending', 'descending', 'harmonic'] : [settings.direction];
+    var mode = dirs[rand(dirs.length)];
+    for (var i = 0; i < 300; i++) {
+      var L = rand(7), acc = [-1, 0, 0, 0, 1][rand(5)], oct = 3 + rand(3);
+      if ((acc === 1 && (L === 2 || L === 6)) || (acc === -1 && (L === 0 || L === 3))) continue;
+      var q = buildQuestion({ L: L, acc: acc, oct: oct, midi: midiOf(L, acc, oct) }, iv, mode);
+      if (q) return q;
+    }
+    return buildQuestion({ L: 0, acc: 0, oct: 4, midi: 60 }, iv, mode);
+  }
+
+  /* ---------- Screens ---------- */
+  function show(name) {
+    ['setup', 'quiz', 'results'].forEach(function (s) { $(s).hidden = (s !== name); });
+  }
+
+  /* ---------- Setup ---------- */
+  function buildChecks() {
+    var box = $('intervalChecks');
+    box.textContent = '';
+    INTERVALS.forEach(function (iv) {
+      var label = document.createElement('label');
+      label.className = 'chk';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = iv.id;
+      cb.checked = settings.intervals.indexOf(iv.id) > -1;
+      var sp = document.createElement('span');
+      sp.textContent = iv.id + ' \u00B7 ' + iv.full;
+      label.appendChild(cb); label.appendChild(sp);
+      box.appendChild(label);
+    });
+  }
+  function setChecks(ids) {
+    var cbs = $('intervalChecks').querySelectorAll('input');
+    for (var i = 0; i < cbs.length; i++) cbs[i].checked = ids.indexOf(cbs[i].value) > -1;
+  }
+  function readChecks() {
+    var out = [], cbs = $('intervalChecks').querySelectorAll('input');
+    for (var i = 0; i < cbs.length; i++) if (cbs[i].checked) out.push(cbs[i].value);
+    return out;
+  }
+
+  function initSetup() {
+    $('title').textContent = CONFIG.title;
+    document.title = CONFIG.title;
+    buildChecks();
+    $('dirSel').value = settings.direction;
+    $('countSel').value = String(settings.count);
+    if (!$('countSel').value) {
+      var opt = document.createElement('option');
+      opt.textContent = String(settings.count);
+      $('countSel').appendChild(opt);
+      $('countSel').value = String(settings.count);
+    }
+    $('showNotes').checked = !!CONFIG.showNotesByDefault;
+    if (settings.lock) {
+      $('settingsControls').hidden = true;
+      $('changeBtn').hidden = true;
+      var names = settings.intervals.map(function (id) { return BY_ID[id].full; }).join(', ');
+      $('lockedSummary').hidden = false;
+      $('lockedSummary').textContent = settings.count + ' questions. Direction: ' + DIR_LABEL[settings.direction].toLowerCase() + '. Intervals: ' + names + '.';
+    }
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () { setChecks(PRESETS[b.getAttribute('data-preset')]); });
+  });
+
+  /* ---------- Quiz ---------- */
+  function buildAnswerButtons() {
+    var box = $('answers');
+    box.textContent = '';
+    state.pool.forEach(function (iv) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ans';
+      b.setAttribute('data-id', iv.id);
+      var a = document.createElement('span'); a.className = 'abbr'; a.textContent = iv.id;
+      var f = document.createElement('span'); f.className = 'full'; f.textContent = iv.full;
+      b.appendChild(a); b.appendChild(f);
+      b.addEventListener('click', function () { answer(iv.id); });
+      box.appendChild(b);
+    });
+  }
+
+  function startQuiz() {
+    if (!settings.lock) {
+      var ids = readChecks();
+      if (!ids.length) {
+        $('setupMsg').textContent = 'Choose at least one interval to practice.';
+        $('setupMsg').hidden = false;
+        return;
+      }
+      settings.intervals = ids;
+      settings.direction = $('dirSel').value;
+      settings.count = parseInt($('countSel').value, 10);
+    }
+    $('setupMsg').hidden = true;
+    ensureAudio();
+    state.pool = settings.intervals.map(function (id) { return BY_ID[id]; })
+      .sort(function (a, b) { return a.semis - b.semis; });
+    state.n = 0; state.results = []; state.q = null;
+    buildAnswerButtons();
+    show('quiz');
+    nextQuestion();
+  }
+
+  function score() {
+    return state.results.filter(function (r) { return r.ok; }).length;
+  }
+  function updateNoteLine() {
+    var line = $('noteLine');
+    if ($('showNotes').checked && state.q) {
+      line.hidden = false;
+      line.textContent = 'Notes: ' + describe(state.q);
+    } else {
+      line.hidden = true;
+    }
+  }
+
+  function nextQuestion() {
+    if (state.n >= settings.count) { showResults(); return; }
+    state.n++;
+    state.q = makeQuestion();
+    state.answered = false;
+    var btns = $('answers').querySelectorAll('.ans');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = 'ans';
+      btns[i].removeAttribute('aria-disabled');
+      var mark = btns[i].querySelector('.mark'); if (mark) mark.remove();
+    }
+    $('feedback').hidden = true;
+    $('feedback').textContent = '';
+    $('nextBtn').hidden = true;
+    $('progress').textContent = 'Question ' + state.n + ' of ' + settings.count;
+    $('scoreText').textContent = 'Score: ' + score() + ' of ' + state.results.length;
+    updateNoteLine();
+    play(state.q);
+    announce('Question ' + state.n + ' of ' + settings.count + '. The interval is playing.');
+    $('replayBtn').focus();
+  }
+
+  function answer(id) {
+    if (state.answered) return;
+    state.answered = true;
+    var q = state.q, ok = (id === q.iv.id);
+    state.results.push({ n: state.n, iv: q.iv, chosen: BY_ID[id], ok: ok, mode: q.mode, desc: describe(q) });
+
+    var btns = $('answers').querySelectorAll('.ans');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i], bid = b.getAttribute('data-id');
+      b.setAttribute('aria-disabled', 'true');
+      var mark = document.createElement('span');
+      mark.className = 'mark'; mark.setAttribute('aria-hidden', 'true');
+      if (bid === q.iv.id) { b.classList.add('correct'); mark.textContent = '\u2713 Correct answer'; b.appendChild(mark); }
+      else if (bid === id) { b.classList.add('wrong'); mark.textContent = '\u2717 Your answer'; b.appendChild(mark); }
+      else { b.classList.add('dim'); }
+    }
+
+    var fb = $('feedback');
+    fb.textContent = '';
+    fb.className = 'feedback ' + (ok ? 'ok' : 'no');
+    var p = document.createElement('p');
+    p.style.fontWeight = '700';
+    p.textContent = ok
+      ? '\u2713 Correct. That was a ' + q.iv.full.toLowerCase() + '.'
+      : '\u2717 Not quite. You chose ' + BY_ID[id].full.toLowerCase() + '. That was a ' + q.iv.full.toLowerCase() + '.';
+    fb.appendChild(p);
+    var p2 = document.createElement('p');
+    p2.textContent = 'The notes: ' + describe(q) + '.';
+    fb.appendChild(p2);
+    var actions = document.createElement('div');
+    actions.className = 'actions';
+    var again = document.createElement('button');
+    again.type = 'button'; again.textContent = 'Hear it again';
+    again.addEventListener('click', function () { play(q); });
+    actions.appendChild(again);
+    if (!ok) {
+      var alt = buildQuestion(q.first, BY_ID[id], q.mode);
+      if (alt) {
+        var hear = document.createElement('button');
+        hear.type = 'button';
+        hear.textContent = 'Hear what you chose (' + BY_ID[id].id + ')';
+        hear.addEventListener('click', function () { play(alt); });
+        actions.appendChild(hear);
+      }
+    }
+    fb.appendChild(actions);
+    fb.hidden = false;
+
+    $('scoreText').textContent = 'Score: ' + score() + ' of ' + state.results.length;
+    $('nextBtn').textContent = state.n >= settings.count ? 'See results' : 'Next question';
+    $('nextBtn').hidden = false;
+    $('nextBtn').focus();
+    announce((ok ? 'Correct. ' : 'Not quite. ') + 'That was a ' + q.iv.full + '. ' + describe(q) + '.');
+  }
+
+  /* ---------- Results ---------- */
+  function showResults() {
+    var total = state.results.length, good = score();
+    var pct = total ? Math.round(100 * good / total) : 0;
+    $('scoreLine').textContent = good + ' of ' + total + ' correct (' + pct + '%)';
+
+    var tally = {};
+    state.results.forEach(function (r) {
+      var t = tally[r.iv.id] || (tally[r.iv.id] = { asked: 0, right: 0 });
+      t.asked++; if (r.ok) t.right++;
+    });
+    var order = Object.keys(tally).sort(function (a, b) { return BY_ID[a].semis - BY_ID[b].semis; });
+
+    var bd = $('breakdown');
+    bd.textContent = '';
+    var table = document.createElement('table');
+    var cap = document.createElement('caption'); cap.textContent = 'Results by interval';
+    table.appendChild(cap);
+    var head = document.createElement('tr');
+    ['Interval', 'Asked', 'Correct'].forEach(function (h) {
+      var th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.appendChild(th);
+    });
+    var thead = document.createElement('thead'); thead.appendChild(head); table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    order.forEach(function (id) {
+      var tr = document.createElement('tr');
+      var th = document.createElement('th'); th.scope = 'row'; th.textContent = id + ' \u00B7 ' + BY_ID[id].full;
+      var a = document.createElement('td'); a.textContent = tally[id].asked;
+      var r = document.createElement('td'); r.textContent = tally[id].right + (tally[id].right < tally[id].asked ? ' \u2717' : ' \u2713');
+      tr.appendChild(th); tr.appendChild(a); tr.appendChild(r); tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    bd.appendChild(table);
+
+    var missed = order.filter(function (id) { return tally[id].right < tally[id].asked; });
+    $('reviewLine').textContent = missed.length
+      ? 'Review these next: ' + missed.map(function (id) { return BY_ID[id].full; }).join(', ') + '.'
+      : 'You identified every interval correctly.';
+
+    var lines = [];
+    lines.push(CONFIG.title + ' results');
+    lines.push('Date: ' + new Date().toLocaleString());
+    lines.push('Score: ' + good + '/' + total + ' (' + pct + '%)');
+    lines.push('Direction: ' + DIR_LABEL[settings.direction]);
+    lines.push('Intervals: ' + state.pool.map(function (iv) { return iv.id; }).join(', '));
+    lines.push('');
+    lines.push('By interval:');
+    order.forEach(function (id) { lines.push('  ' + id + ': ' + tally[id].right + '/' + tally[id].asked); });
+    var wrong = state.results.filter(function (r) { return !r.ok; });
+    if (wrong.length) {
+      lines.push('');
+      lines.push('Missed:');
+      wrong.forEach(function (r) {
+        lines.push('  Q' + r.n + ': ' + r.desc + ' was ' + r.iv.id + ', answered ' + r.chosen.id);
+      });
+    }
+    $('summaryBox').value = lines.join('\n');
+    $('copyMsg').textContent = '';
+
+    show('results');
+    $('resultsH').focus();
+    announce('Quiz finished. You scored ' + good + ' of ' + total + '.');
+  }
+
+  /* ---------- Wire up ---------- */
+  $('startBtn').addEventListener('click', startQuiz);
+  $('replayBtn').addEventListener('click', function () { if (state.q) play(state.q); });
+  $('nextBtn').addEventListener('click', nextQuestion);
+  $('showNotes').addEventListener('change', updateNoteLine);
+  $('againBtn').addEventListener('click', startQuiz);
+  $('changeBtn').addEventListener('click', function () {
+    stopSound(); show('setup'); $('setupH').focus();
+  });
+  $('copyBtn').addEventListener('click', function () {
+    var box = $('summaryBox');
+    box.focus(); box.select();
+    var done = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(box.value).then(function () {
+          $('copyMsg').textContent = 'Copied.';
+        }, function () {
+          try { done = document.execCommand('copy'); } catch (e) {}
+          $('copyMsg').textContent = done ? 'Copied.' : 'Select the text above and copy it with Ctrl+C or Cmd+C.';
+        });
+        return;
+      }
+      done = document.execCommand('copy');
+    } catch (e) {}
+    $('copyMsg').textContent = done ? 'Copied.' : 'Select the text above and copy it with Ctrl+C or Cmd+C.';
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && !$('quiz').hidden) {
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (state.q) { e.preventDefault(); play(state.q); }
+    }
+  });
+
+  initSetup();
+  show('setup');
+})();
+</script>
+</body>
+</html>
